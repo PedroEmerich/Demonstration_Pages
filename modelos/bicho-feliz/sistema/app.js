@@ -62,7 +62,7 @@
   const ROTAS = { cliente: {}, operador: {} };
   const MENUS = {
     cliente: [["inicio", "Início", "inicio"], ["agendar", "Agendar", "cal"], ["agendamentos", "Meus agendamentos", "relogio"], ["pets", "Meus pets", "pata"], ["fotos", "Fotos do dia", "foto"], ["loja", "Loja", "loja"], ["perfil", "Meu perfil", "user"]],
-    operador: [["painel", "Painel do dia", "grafico"], ["agenda", "Agenda", "cal"], ["hotel", "Hotel · ocupação", "cama"], ["banho", "Banho & tosa", "gota"], ["clientes", "Clientes e pets", "users"], ["pedidos", "Loja e estoque", "caixa"], ["fotos-op", "Enviar fotos", "foto"], ["config", "Configurações", "config"]],
+    operador: [["painel", "Painel do dia", "inicio"], ["agenda", "Agenda", "cal"], ["hotel", "Hotel · ocupação", "cama"], ["banho", "Banho & tosa", "gota"], ["clientes", "Clientes e pets", "users"], ["pedidos", "Loja e estoque", "caixa"], ["fotos-op", "Enviar fotos", "foto"], ["relatorios", "Relatórios", "grafico"], ["config", "Configurações", "config"]],
   };
   const BOTTOM = { cliente: [["inicio", "Início", "inicio"], ["agendar", "Agendar", "mais"], ["agendamentos", "Agenda", "cal"], ["pets", "Pets", "pata"], ["loja", "Loja", "loja"]], operador: [["painel", "Painel", "grafico"], ["agenda", "Agenda", "cal"], ["hotel", "Hotel", "cama"], ["clientes", "Clientes", "users"], ["pedidos", "Loja", "caixa"]] };
   function rotaAtual() {
@@ -110,7 +110,7 @@
             <div class="tb__dir">
               <a class="ib" href="../index.html" title="Voltar ao site" aria-label="Voltar ao site">${ico("voltar")}</a>
               <button class="ib sino" id="btSino" aria-label="Avisos">${ico("sino")}<i hidden></i></button>
-              ${papel === "cliente" ? `<a class="b b--sm" href="#/agendar">${ico("mais")}Agendar</a>` : `<a class="b b--sm" href="#/novo">${ico("mais")}Novo agendamento</a>`}
+              ${papel === "cliente" ? `<a class="b b--sm" href="#/agendar">${ico("mais")}Agendar</a>` : `<a class="b b--sm" href="#/novo">${ico("mais")}Novo<span class="tb__longo"> agendamento</span></a>`}
             </div>
           </header>
           <main class="view" id="view"></main>
@@ -336,7 +336,7 @@
       const aba = params.aba || "proximos", H = hoje(), todos = meusAgend();
       const filtros = { proximos: (a) => !["cancelado", "concluido"].includes(a.status) && (a.tipo === "hotel" ? a.fim >= H : a.ini >= H), anteriores: (a) => a.status === "concluido" || (a.status !== "cancelado" && (a.tipo === "hotel" ? a.fim < H : a.ini < H)), cancelados: (a) => a.status === "cancelado" };
       const lista = todos.filter(filtros[aba]).sort((a, b) => aba === "proximos" ? a.ini.localeCompare(b.ini) : b.ini.localeCompare(a.ini));
-      v.innerHTML = `<div class="barra-ferr"><div class="abas">${[["proximos", "Próximos"], ["anteriores", "Anteriores"], ["cancelados", "Cancelados"]].map(([k, n]) => `<button class="${k === aba ? "on" : ""}" data-aba="${k}">${n} <small>(${todos.filter(filtros[k]).length})</small></button>`).join("")}</div><a class="b b--sm" href="#/agendar" style="margin-left:auto">${ico("mais")}Novo agendamento</a></div>
+      v.innerHTML = `<div class="barra-ferr"><div class="abas">${[["proximos", "Próximos"], ["anteriores", "Anteriores"], ["cancelados", "Cancelados"]].map(([k, n]) => `<button class="${k === aba ? "on" : ""}" data-aba="${k}">${n} <small>(${todos.filter(filtros[k]).length})</small></button>`).join("")}</div><a class="b b--sm" href="#/agendar" style="margin-left:auto">${ico("mais")}Novo<span class="tb__longo"> agendamento</span></a></div>
         <div style="max-width:860px">${lista.length ? lista.map((a) => cardAgend(a)).join("") : `<div class="card vazio">${ico("cal")}<b>Nenhum agendamento aqui</b>${aba === "proximos" ? '<a class="b b--sm" href="#/agendar" style="margin-top:12px">Agendar agora</a>' : ""}</div>`}</div>`;
       $$("[data-aba]", v).forEach((b) => b.onclick = () => ir("agendamentos?aba=" + b.dataset.aba));
       ligaAgend(v);
