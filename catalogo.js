@@ -252,8 +252,8 @@ window.MODELOS = [
     titulo: "Bicho Feliz — Hotel e Creche Pet",
     revisado: true,
     segmento: "Veterinária",
-    descricao: "Hotel e creche pet com casinha que se abre no scroll e fotos do dia, agora com sistema completo de agendamento: área do cliente (hotelzinho, creche/day use, banho e tosa, pets, fotos e loja) e área da equipe (painel do dia, agenda, ocupação das suítes, clientes, pedidos e estoque).",
-    tags: ["Sistema de agendamento", "Área do cliente", "Painel da equipe"],
+    descricao: "Hotel e creche pet com casinha que se abre no scroll e fotos do dia, agora com sistema completo de agendamento: área do cliente (hotelzinho, creche/day use, banho e tosa, pets, fotos e loja) e área da equipe (painel do dia, agenda, ocupação das suítes, clientes, pedidos, estoque e relatórios de faturamento). A demonstração vem cheia: 14 clientes, 27 pets, 60 dias de histórico e agenda das próximas semanas, sempre atualizada para a data de hoje.",
+    tags: ["Sistema de agendamento", "Área do cliente", "Painel da equipe", "Relatórios"],
     cor: "#e26a2c",
   },
   {

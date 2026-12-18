@@ -37,8 +37,8 @@
       const pend = D.agend.filter((a) => a.status === "pendente").sort((a, b) => a.ini.localeCompare(b.ini));
       const fat = D.agend.filter((a) => ativo(a) && a.ini === H).reduce((t, a) => t + a.valor, 0) + D.pedidos.filter((p) => p.criado === H && p.status !== "cancelado").reduce((t, p) => t + p.total, 0);
       const ocupH = BF.ocupacaoHotel(H), ocupC = BF.ocupacaoCreche(H);
-      const alertas = [];
-      D.agend.filter((a) => ativo(a) && a.status !== "concluido" && a.tipo !== "banho" && a.ini <= addDias(H, 3) && (a.tipo === "hotel" ? a.fim >= H : a.ini >= H)).forEach((a) => { const p = petDe(a.petId); if (BF.statusVacina(p.v10).k === "vencida" || BF.statusVacina(p.raiva).k === "vencida") alertas.push(["vacina", `${p.nome}: vacina vencida`, `${SERVICOS[a.tipo].nome} ${BF.rel(a.ini)} · pedir carteirinha`]); });
+      const alertas = [], avisados = new Set();
+      D.agend.filter((a) => ativo(a) && a.status !== "concluido" && a.tipo !== "banho" && a.ini <= addDias(H, 3) && (a.tipo === "hotel" ? a.fim >= H : a.ini >= H)).forEach((a) => { const p = petDe(a.petId); if (avisados.has(p.id)) return; if (BF.statusVacina(p.v10).k === "vencida" || BF.statusVacina(p.raiva).k === "vencida") avisados.add(p.id), alertas.push(["vacina", `${p.nome}: vacina vencida`, `${SERVICOS[a.tipo].nome} ${BF.rel(a.ini)} · pedir carteirinha`]); });
       D.produtos.filter((p) => p.estoque <= 5).forEach((p) => alertas.push(["caixa", `Estoque baixo: ${p.nome}`, `${p.estoque} unidade(s)`]));
       D.pedidos.filter((p) => p.status === "novo").forEach((p) => alertas.push(["loja", `Pedido novo de ${userDe(p.donoId).nome}`, `${brl(p.total)} · separar para ${{ retirada: "retirada", checkout: "check-out", entrega: "entrega" }[p.entrega]}`]));
       const linhaHotel = (a, tipo) => { const p = petDe(a.petId); return `<div class="linha">${petImg(p)}<div class="linha__t"><b>${esc(p.nome)} <small style="display:inline;color:var(--muted);font-weight:500">${esc(userDe(a.donoId).nome)}</small></b><small>${tipo === "in" ? `até ${fmtData(a.fim)} · suíte ${a.suite || "—"}` : `entrou ${fmtData(a.ini)} · suíte ${a.suite || "—"}`}${a.extras.includes("taxi_ida_volta") ? " · táxi pet" : ""}</small></div><div class="linha__d">${tipo === "in" ? (a.status === "confirmado" ? `<button class="b b--sm" data-in="${a.id}">Check-in</button>` : statusTag(a.status)) : (a.status === "andamento" ? `<button class="b b--sm b--ok" data-out="${a.id}">Check-out</button>` : statusTag(a.status))}</div></div>`; };
@@ -53,7 +53,7 @@
         <div class="cols">
           <div class="pilha">
             <div class="card"><div class="card__h"><h3>Banho &amp; tosa · hoje</h3><a href="#/banho">Abrir agenda</a></div>${timeline(H)}</div>
-            <div class="cols3" style="grid-template-columns:1fr 1fr">
+            <div class="cols3 cols3--2">
               <div class="card"><div class="card__h"><h3>Chegadas no hotel</h3><span class="tag">${chegadas.length}</span></div>${chegadas.map((a) => linhaHotel(a, "in")).join("") || `<p class="muted" style="font-size:14px">Nenhuma chegada hoje.</p>`}</div>
               <div class="card"><div class="card__h"><h3>Saídas do hotel</h3><span class="tag">${saidas.length}</span></div>${saidas.map((a) => linhaHotel(a, "out")).join("") || `<p class="muted" style="font-size:14px">Nenhuma saída hoje.</p>`}</div>
             </div>
@@ -228,6 +228,100 @@
         const env = $("#foEnviar", v); if (env) env.onclick = () => { const t = $("#foTxt", v).value.trim(); if (!t) { toast("Escreva um recado para o tutor", "alerta"); return; } D.fotos.push({ id: BF.uid("f"), petId: pet, texto: t, img: foto, quando: new Date().toISOString(), autor: A.eu.nome.split(" ")[0] }); salvar(); toast(`Enviado para o tutor de ${petDe(pet).nome}`); desenha(); };
       };
       desenha();
+    },
+  };
+
+  /* ---------- relatórios ---------- */
+  R.relatorios = {
+    titulo: "Relatórios",
+    sub: () => "Faturamento, ocupação e quem mais volta",
+    render(v, params) {
+      const D = db(), H = hoje(), dias = [7, 30, 60].includes(+params.p) ? +params.p : 30;
+      const ini = addDias(H, -(dias - 1)), noPeriodo = (d) => d >= ini && d <= H;
+      const ag = D.agend.filter((a) => ativo(a) && a.status !== "pendente" && noPeriodo(a.ini));
+      const canc = D.agend.filter((a) => a.status === "cancelado" && noPeriodo(a.ini)).length;
+      const ped = D.pedidos.filter((p) => p.status !== "cancelado" && noPeriodo(p.criado));
+      const CORES = { hotel: SERVICOS.hotel.cor, creche: SERVICOS.creche.cor, banho: SERVICOS.banho.cor, loja: "#b04a8c" };
+      const NOMES = { hotel: "Hotelzinho", creche: "Creche / day use", banho: "Banho & tosa", loja: "Loja" };
+      const porServ = { hotel: 0, creche: 0, banho: 0, loja: 0 };
+      ag.forEach((a) => (porServ[a.tipo] += a.valor));
+      ped.forEach((p) => (porServ.loja += p.total));
+      const total = Object.values(porServ).reduce((t, x) => t + x, 0), maxServ = Math.max(...Object.values(porServ), 1);
+      /* faturamento por dia */
+      const serie = [];
+      for (let d = ini; d <= H; d = addDias(d, 1)) {
+        const x = { d, hotel: 0, creche: 0, banho: 0, loja: 0 };
+        ag.filter((a) => a.ini === d).forEach((a) => (x[a.tipo] += a.valor));
+        ped.filter((p) => p.criado === d).forEach((p) => (x.loja += p.total));
+        x.t = x.hotel + x.creche + x.banho + x.loja;
+        serie.push(x);
+      }
+      const maxV = Math.max(...serie.map((x) => x.t), 1), passo = maxV > 4000 ? 2000 : maxV > 2000 ? 1000 : 500, teto = Math.ceil(maxV / passo) * passo;
+      const grades = []; for (let g = 0; g <= teto; g += passo) grades.push(g);
+      const cadaRotulo = dias <= 7 ? 1 : dias <= 30 ? 5 : 10;
+      let noites = 0; for (let d = ini; d <= H; d = addDias(d, 1)) noites += BF.ocupacaoHotel(d);
+      const ocupMedia = noites / (dias * D.config.suites);
+      const atend = ag.length, ticket = atend ? (total - porServ.loja) / atend : 0;
+      /* clientes que mais gastaram */
+      const cli = {};
+      ag.forEach((a) => { const c = (cli[a.donoId] ||= { n: 0, v: 0 }); c.n++; c.v += a.valor; });
+      ped.forEach((p) => { const c = (cli[p.donoId] ||= { n: 0, v: 0 }); c.v += p.total; });
+      const topCli = Object.entries(cli).sort((a, b) => b[1].v - a[1].v).slice(0, 6);
+      /* produtos mais vendidos */
+      const prod = {};
+      ped.forEach((p) => p.itens.forEach((it) => { const x = (prod[it.prodId] ||= { q: 0, v: 0 }); x.q += it.qtd; x.v += it.qtd * it.preco; }));
+      const topProd = Object.entries(prod).sort((a, b) => b[1].v - a[1].v).slice(0, 5);
+      /* equipe do banho */
+      const equipe = PROFISSIONAIS.map((pf) => { const l = ag.filter((a) => a.tipo === "banho" && a.prof === pf.id); return { pf, n: l.length, v: l.reduce((t, a) => t + a.valor, 0) }; });
+      const maxEq = Math.max(...equipe.map((e) => e.n), 1);
+      const periodoTxt = `últimos ${dias} dias`, num = (x) => x.toFixed(1).replace(".", ",");
+
+      v.innerHTML = `
+        <div class="barra-ferr"><div class="chips" role="group" aria-label="Período">${[7, 30, 60].map((p) => `<a class="chip ${p === dias ? "on" : ""}" href="#/relatorios?p=${p}">${p} dias</a>`).join("")}</div><small class="muted">${fmtData(ini, false)} a ${fmtData(H, false)} · serviços confirmados e realizados</small></div>
+        <div class="kpis">
+          <div class="kpi"><small>${ico("grafico")}Faturamento</small><b style="font-size:26px">${brl(total)}</b><span>${periodoTxt}</span></div>
+          <div class="kpi"><small>${ico("cal")}Atendimentos</small><b>${atend}</b><span>${num(atend / dias)} por dia</span></div>
+          <div class="kpi"><small>${ico("pata")}Ticket médio</small><b style="font-size:26px">${brl(ticket)}</b><span>por atendimento</span></div>
+          <div class="kpi"><small>${ico("cama")}Ocupação do hotel</small><b>${Math.round(ocupMedia * 100)}%</b><span>média de ${num(noites / dias)} suítes por noite</span><div class="barra"><i style="width:${ocupMedia * 100}%"></i></div></div>
+          <div class="kpi"><small>${ico("x")}Cancelamentos</small><b>${canc}</b><span>${atend + canc ? Math.round(canc / (atend + canc) * 100) : 0}% dos agendamentos</span></div>
+        </div>
+        <div class="card rel-card">
+          <div class="card__h"><div><h3>Faturamento por dia</h3><small class="muted">Serviços pela data de entrada, mais a loja · passe o mouse ou toque numa barra</small></div></div>
+          <div class="rel-graf">
+            <div class="rel-eixo">${grades.slice().reverse().map((g) => `<span>${g >= 1000 ? (g / 1000).toLocaleString("pt-BR") + " mil" : g}</span>`).join("")}</div>
+            <div class="rel-area">
+              ${grades.map((g) => `<i class="rel-grade" style="bottom:${g / teto * 100}%"></i>`).join("")}
+              <div class="rel-barras">${serie.map((x, i) => `<button class="rel-col ${x.d === H ? "hoje" : ""}" data-i="${i}" aria-label="${fmtData(x.d)}: ${brl(x.t)}"><i style="height:${x.t / teto * 100}%"></i></button>`).join("")}</div>
+              <div class="rel-dica" hidden></div>
+            </div>
+            <div></div>
+            <div class="rel-x">${serie.map((x, i) => `<span>${(serie.length - 1 - i) % cadaRotulo === 0 ? (x.d === H ? "hoje" : fmtCurta(x.d)) : ""}</span>`).join("")}</div>
+          </div>
+          <details class="rel-tab"><summary>Ver os números em tabela</summary><div class="tabwrap"><table class="tab"><thead><tr><th>Dia</th><th>Hotel</th><th>Creche</th><th>Banho &amp; tosa</th><th>Loja</th><th>Total</th></tr></thead><tbody>${serie.slice().reverse().map((x) => `<tr><td>${fmtData(x.d)}</td><td>${brl(x.hotel)}</td><td>${brl(x.creche)}</td><td>${brl(x.banho)}</td><td>${brl(x.loja)}</td><td><b>${brl(x.t)}</b></td></tr>`).join("")}</tbody></table></div></details>
+        </div>
+        <div class="cols rel-cols">
+          <div class="pilha">
+            <div class="card"><div class="card__h"><h3>Faturamento por serviço</h3><span class="tag">${periodoTxt}</span></div>
+              ${Object.keys(porServ).sort((a, b) => porServ[b] - porServ[a]).map((k) => `<div class="rel-serv"><div class="rel-serv__t"><span><i style="background:${CORES[k]}"></i>${NOMES[k]}</span><b>${brl(porServ[k])}</b><small>${total ? Math.round(porServ[k] / total * 100) : 0}%</small></div><div class="rel-serv__b"><i style="width:${porServ[k] / maxServ * 100}%;background:${CORES[k]}"></i></div></div>`).join("")}
+            </div>
+            <div class="card"><div class="card__h"><h3>Clientes que mais gastaram</h3><a href="#/clientes">Ver todos</a></div><div class="tabwrap"><table class="tab"><thead><tr><th>Cliente</th><th class="rel-m">Pets</th><th>Atend.</th><th>Total</th></tr></thead><tbody>${topCli.map(([id, c]) => `<tr><td><b>${esc(userDe(id).nome)}</b></td><td class="rel-m"><small>${D.pets.filter((p) => p.donoId === id).map((p) => esc(p.nome)).join(", ")}</small></td><td>${c.n}</td><td><b>${brl(c.v)}</b></td></tr>`).join("")}</tbody></table></div></div>
+          </div>
+          <div class="pilha">
+            <div class="card"><div class="card__h"><h3>Banho &amp; tosa por profissional</h3></div>${equipe.map((e) => `<div class="linha"><img class="av av--sm" src="${u(e.pf.foto, 80)}" alt="" /><div class="linha__t"><b>${e.pf.nome}</b><small>${e.n} atendimentos · ${brl(e.v)}</small><div class="barra"><i style="width:${e.n / maxEq * 100}%"></i></div></div></div>`).join("")}</div>
+            <div class="card"><div class="card__h"><h3>Mais vendidos na loja</h3><a href="#/pedidos">Estoque</a></div>${topProd.map(([id, x], i) => { const pr = D.produtos.find((p) => p.id === id); return `<div class="linha"><span class="rel-pos">${i + 1}</span><div class="linha__t"><b>${esc(pr ? pr.nome : "Produto")}</b><small>${x.q} unidade(s)</small></div><b>${brl(x.v)}</b></div>`; }).join("") || '<p class="muted" style="font-size:14px">Sem vendas no período.</p>'}</div>
+          </div>
+        </div>`;
+      const dica = $(".rel-dica", v), area = $(".rel-area", v);
+      const mostra = (b) => {
+        const x = serie[+b.dataset.i];
+        dica.innerHTML = `<b>${fmtData(x.d)}</b>${["hotel", "creche", "banho", "loja"].filter((k) => x[k]).map((k) => `<span><i style="background:${CORES[k]}"></i>${NOMES[k]}<em>${brl(x[k])}</em></span>`).join("")}<strong>Total <em>${brl(x.t)}</em></strong>`;
+        dica.hidden = false;
+        const r = b.getBoundingClientRect(), ra = area.getBoundingClientRect(), w = dica.offsetWidth;
+        dica.style.left = Math.min(Math.max(0, r.left - ra.left + r.width / 2 - w / 2), ra.width - w) + "px";
+        $$(".rel-col", v).forEach((c) => c.classList.toggle("on", c === b));
+      };
+      $$(".rel-col", v).forEach((b) => { b.onmouseenter = b.onfocus = b.onclick = () => mostra(b); });
+      area.onmouseleave = () => { dica.hidden = true; $$(".rel-col.on", v).forEach((c) => c.classList.remove("on")); };
     },
   };
 
